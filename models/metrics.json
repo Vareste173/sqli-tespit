@@ -1,0 +1,86 @@
+{
+  "best": "Lojistik Regresyon",
+  "reason": "Lojistik Regresyon, eğitim setindeki 5 katlı grup çapraz doğrulamada en yüksek ortalama F1 değerini aldı (0.9960). Test setinde 10 saldırıyı kaçırdı, 2 normal girdiyi yanlış işaretledi; tek sorgu süresi 0.7 ms.",
+  "train_size": 24522,
+  "test_size": 6131,
+  "models": [
+    {
+      "name": "Naive Bayes",
+      "cv_f1": 0.9563326144245281,
+      "cv_std": 0.023900364410708225,
+      "accuracy": 0.8321644103735116,
+      "precision": 0.6886763344646714,
+      "recall": 0.9911190053285968,
+      "f1": 0.8126706717640634,
+      "roc_auc": 0.9963464059560132,
+      "pr_auc": 0.9956071799764533,
+      "fp": 1009,
+      "fn": 20,
+      "tp": 2232,
+      "tn": 2870,
+      "train_s": 1.8591809272766113,
+      "ms": 0.9894657135009766
+    },
+    {
+      "name": "Lojistik Regresyon",
+      "cv_f1": 0.9959925419330583,
+      "cv_std": 0.0012553638189518198,
+      "accuracy": 0.9980427336486707,
+      "precision": 0.9991087344028521,
+      "recall": 0.9955595026642984,
+      "f1": 0.9973309608540926,
+      "roc_auc": 0.9992426313386698,
+      "pr_auc": 0.9993950120664409,
+      "fp": 2,
+      "fn": 10,
+      "tp": 2242,
+      "tn": 3877,
+      "train_s": 2.171908140182495,
+      "ms": 0.7124233245849609
+    },
+    {
+      "name": "Doğrusal SVM",
+      "cv_f1": 0.9955999189190899,
+      "cv_std": 0.0013840910639937273,
+      "accuracy": 0.9977165225901158,
+      "precision": 0.9991079393398751,
+      "recall": 0.9946714031971581,
+      "f1": 0.9968847352024922,
+      "roc_auc": 0.9989824289554771,
+      "pr_auc": 0.9989763628771656,
+      "fp": 2,
+      "fn": 12,
+      "tp": 2240,
+      "tn": 3877,
+      "train_s": 2.322033405303955,
+      "ms": 2.4306845664978027
+    },
+    {
+      "name": "Rastgele Orman",
+      "cv_f1": 0.9955457133757953,
+      "cv_std": 0.001711587314210534,
+      "accuracy": 0.9973903115315609,
+      "precision": 0.9995531724754245,
+      "recall": 0.9933392539964476,
+      "f1": 0.9964365256124722,
+      "roc_auc": 0.999880602250035,
+      "pr_auc": 0.9998161205185371,
+      "fp": 1,
+      "fn": 15,
+      "tp": 2237,
+      "tn": 3878,
+      "train_s": 9.78737211227417,
+      "ms": 35.05189895629883
+    }
+  ],
+  "hard_examples": {
+    "Naive Bayes": 13,
+    "Lojistik Regresyon": 15,
+    "Doğrusal SVM": 14,
+    "Rastgele Orman": 13
+  },
+  "hard_total": 16,
+  "hard_errors": [
+    "select name from users where id = 5"
+  ]
+}

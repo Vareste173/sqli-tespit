@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SQLi Kalkanı</title>
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--line:#334155;--txt:#e2e8f0;--muted:#94a3b8;--ok:#22c55e;--warn:#f59e0b;--bad:#ef4444;--acc:#38bdf8}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:15px system-ui,sans-serif}
+header,main{max-width:960px;margin:auto;padding:16px}h1{margin:0 0 12px;font-size:22px}
+nav{display:flex;gap:8px;flex-wrap:wrap}button{background:var(--card);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:9px 14px;cursor:pointer}
+button.on,button.primary{background:var(--acc);color:#082f49;border-color:var(--acc);font-weight:600}
+section{display:none}section.on{display:block}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px;overflow-x:auto}
+textarea,input,select{width:100%;background:#0b1220;color:var(--txt);border:2px solid var(--line);border-radius:8px;padding:10px;font:15px ui-monospace,monospace}
+textarea.warn{border-color:var(--warn)}textarea.danger{border-color:var(--bad);box-shadow:0 0 18px #ef444488;animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+#live{min-height:26px;margin:8px 0;font-weight:600}
+.big{font-size:26px;font-weight:700}.bad{color:var(--bad)}.ok{color:var(--ok)}.warnc{color:var(--warn)}.muted{color:var(--muted)}
+.bar{height:12px;background:#0b1220;border-radius:6px;overflow:hidden}.bar i{display:block;height:100%}
+table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid var(--line);padding:8px;text-align:left}
+td.q{font-family:ui-monospace,monospace;word-break:break-all}tr.best{background:#38bdf822}
+mark{background:#ef444466;color:inherit;border-radius:3px}pre{white-space:pre-wrap;word-break:break-all}
+.row{display:grid;grid-template-columns:170px 1fr 60px;gap:8px;align-items:center;margin:4px 0}.tools{display:flex;gap:8px;flex-wrap:wrap}.tools input{flex:1}.tools select{width:auto}
+</style>
+</head>
+<body>
+<header><h1>🛡️ SQLi Kalkanı</h1>
+<nav><button data-t="input" class="on">Girdi Analiz</button><button data-t="result">Analiz Sonucu</button><button data-t="perf">Model Performansı</button><button data-t="hist">Analiz Geçmişi</button></nav></header>
+<main>
+<section id="input" class="on"><div class="card">
+  <label for="query">Sorgu veya kullanıcı girdisi</label>
+  <textarea id="query" rows="5" maxlength="5000" placeholder="Örnek: ' OR 1=1 --"></textarea>
+  <div id="live" class="muted">Yazmaya başlayın, anlık değerlendirme burada görünür.</div>
+  <button id="run" class="primary">Tam Analizi Başlat</button>
+</div></section>
+<section id="result"><div class="card muted">Henüz analiz yapılmadı.</div></section>
+<section id="perf"></section>
+<section id="hist"><div class="card">
+  <div class="tools"><input id="search" placeholder="Sorguda ara"><select id="filter"><option value="all">Tümü</option><option value="attack">Yalnız saldırı</option><option value="safe">Yalnız güvenli</option></select><button id="clear">Geçmişi Temizle</button></div>
+  <table><thead><tr><th>Zaman</th><th>Sorgu</th><th>Sonuç</th><th>Güven</th><th>Tehlike</th></tr></thead><tbody id="rows"></tbody></table>
+</div></section>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+// Güvenlik: kullanıcı metni hiçbir yerde innerHTML ile basılmaz (XSS önlemi)
+function el(tag, props = {}, ...kids) { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; }
+const pct = x => "%" + (x * 100).toFixed(1);
+const wid = x => (x * 100).toFixed(1) + "%";  // CSS genişliği
+async function api(url, method = "GET", body) {
+  const r = await fetch(url, {method, headers: body && {"Content-Type": "application/json"}, body: body && JSON.stringify(body)});
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+function show(t) {
+  document.querySelectorAll("section").forEach(s => s.classList.toggle("on", s.id === t));
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.t === t));
+  if (t === "hist") loadHistory();
+  if (t === "perf") loadModels();
+}
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => show(b.dataset.t));
+
+let timer, seq = 0;
+$("#query").oninput = () => {
+  clearTimeout(timer);
+  timer = setTimeout(async () => {
+    const q = $("#query").value, mine = ++seq, box = $("#query"), live = $("#live");
+    if (!q.trim()) { box.className = ""; live.className = "muted"; live.textContent = "Yazmaya başlayın, anlık değerlendirme burada görünür."; return; }
+    const r = await api("/api/quick-check", "POST", {query: q});
+    if (mine !== seq) return;  // eski yanıtı yok say
+    box.className = r.level === "safe" ? "" : r.level;
+    live.className = {safe: "ok", warn: "warnc", danger: "bad"}[r.level];
+    live.textContent = {safe: "✅ Şu ana kadar şüpheli bir şey yok", warn: "⚠️ Şüpheli olabilir", danger: "🚨 Tehlike: SQL Injection belirtisi"}[r.level]
+      + (r.signals.length ? " — " + r.signals.join(", ") : "");
+  }, 250);
+};
+
+$("#run").onclick = async () => {
+  const q = $("#query").value;
+  if (!q.trim()) return;
+  let r;
+  try { r = await api("/api/analyze", "POST", {query: q}); }
+  catch (e) { $("#live").textContent = "Analiz yapılamadı (" + e.message + ")"; return; }
+  const color = r.is_attack ? "var(--bad)" : "var(--ok)";
+  // şüpheli parçaları işaretle
+  const marked = el("pre"); let pos = 0;
+  [...r.findings].sort((a, b) => a.start - b.start).forEach(f => {
+    if (f.end <= pos) return;
+    const s = Math.max(f.start, pos);
+    marked.append(r.normalized.slice(pos, s), el("mark", {textContent: r.normalized.slice(s, f.end), title: f.name})); pos = f.end;
+  });
+  marked.append(r.normalized.slice(pos));
+  const list = el("ul");
+  r.findings.forEach(f => list.append(el("li", {}, el("b", {textContent: f.name + ": "}), f.description + " ",
+    el("span", {className: "muted", textContent: "(parça silinince saldırı olasılığı değişimi: " + (-f.impact * 100).toFixed(1) + " puan)"}))));
+  if (!r.findings.length) list.append(el("li", {textContent: r.is_attack ? "Bilinen bir kural eşleşmedi; karar modelin karakter örüntülerine dayanıyor." : "Şüpheli unsur bulunmadı."}));
+  const bar = el("div", {className: "bar"}, el("i")); bar.firstChild.style.width = wid(r.confidence); bar.firstChild.style.background = color;
+  $("#result").replaceChildren(
+    el("div", {className: "card"},
+      el("div", {className: "big " + (r.is_attack ? "bad" : "ok"), textContent: r.is_attack ? "🚨 SQL Injection tespit edildi" : "✅ Saldırı tespit edilmedi"}),
+      el("p", {textContent: "Model güveni: " + pct(r.confidence) + " (" + r.model + ")"}), bar,
+      el("p", {textContent: "Tehlike seviyesi: " + r.severity.toLocaleUpperCase("tr")})),
+    el("div", {className: "card"}, el("h3", {textContent: "Şüpheli unsurlar"}), marked, list));
+  show("result");
+};
+
+async function loadModels() {
+  const d = await api("/api/models");
+  const cols = [["cv_f1","CV F1"],["accuracy","Doğruluk"],["precision","Kesinlik"],["recall","Duyarlılık"],["f1","F1"],["roc_auc","ROC-AUC"],["fp","Yanlış alarm"],["fn","Kaçan"],["ms","ms/sorgu"]];
+  const table = el("table", {}, el("tr", {}, el("th", {textContent: "Model"}), ...cols.map(c => el("th", {textContent: c[1]}))));
+  d.models.forEach(m => table.append(el("tr", {className: m.name === d.best ? "best" : ""}, el("td", {textContent: (m.name === d.best ? "★ " : "") + m.name}),
+    ...cols.map(c => el("td", {textContent: ["fp","fn"].includes(c[0]) ? m[c[0]] : c[0] === "ms" ? m.ms.toFixed(1) : m[c[0]].toFixed(4)})))));
+  const chart = el("div", {className: "card"});
+  [["precision","Kesinlik"],["recall","Duyarlılık"],["f1","F1"]].forEach(([k, label]) => {
+    chart.append(el("h3", {textContent: label}));
+    d.models.forEach(m => {
+      const bar = el("div", {className: "bar"}, el("i")); bar.firstChild.style.width = wid(m[k]); bar.firstChild.style.background = m.name === d.best ? "var(--acc)" : "var(--muted)";
+      chart.append(el("div", {className: "row"}, el("span", {textContent: m.name}), bar, el("span", {textContent: m[k].toFixed(3)})));
+    });
+  });
+  $("#perf").replaceChildren(
+    el("div", {className: "card"}, el("h3", {textContent: "En iyi model: " + d.best}), el("p", {textContent: d.reason}),
+      el("p", {className: "muted", textContent: `Eğitim: ${d.train_size} örnek, test: ${d.test_size} örnek. Elle yazılmış zor örneklerde: ${d.hard_examples[d.best]}/${d.hard_total}.`})),
+    el("div", {className: "card"}, table), chart);
+}
+
+async function loadHistory() {
+  const data = await api(`/api/history?q=${encodeURIComponent($("#search").value)}&result=${$("#filter").value}`);
+  $("#rows").replaceChildren(...data.map(h => el("tr", {},
+    el("td", {textContent: h.time.replace("T", " ")}), el("td", {className: "q", textContent: h.query}),
+    el("td", {className: h.is_attack ? "bad" : "ok", textContent: h.is_attack ? "Saldırı" : "Güvenli"}),
+    el("td", {textContent: pct(h.confidence)}), el("td", {textContent: h.severity}))));
+  if (!data.length) $("#rows").append(el("tr", {}, el("td", {colSpan: 5, className: "muted", textContent: "Kayıt yok."})));
+}
+$("#search").oninput = loadHistory;
+$("#filter").onchange = loadHistory;
+$("#clear").onclick = async () => { if (confirm("Tüm geçmiş silinsin mi?")) { await api("/api/history", "DELETE"); loadHistory(); } };
+</script>
+</body>
+</html>
