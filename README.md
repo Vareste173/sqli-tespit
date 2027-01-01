@@ -1,6 +1,8 @@
 # SQLi Kalkanı — Makine Öğrenmesiyle SQL Injection Tespiti
 
 Girilen sorguda SQL Injection olup olmadığını tahmin eden model, FastAPI servisi ve dört ekranlı web arayüzü.
+Medine Gül Enser 02240224173 
+Yazılım Mühendisliğindeki Gelişmeler 1
 
 ## Kurulum (Windows)
 ```
